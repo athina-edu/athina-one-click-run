@@ -92,5 +92,60 @@ The generated `athina_web/settings_secret.py` contains:
 
 Edit this file directly to change settings. The file is mounted as a volume into the container.
 
+⚠️ **`docker-compose.yml` is generated and gitignored.** `run.sh` rewrites it from
+`docker-compose.yml.template` with your MySQL password and host list, so hand edits
+are lost on reinstall. To change a setting permanently, change the template.
+
+### `ATHINA_WEB_URL` must be a single origin
+
+The installer asks for one or more hosts (comma separated) for nginx's
+`server_name`, and `run.sh` writes the **first** host into `ATHINA_WEB_URL`. That
+value is used verbatim as the base of the GitLab webhook URL
+(`<ATHINA_WEB_URL>/assignments/webhook/`), so a comma-separated list would produce a
+malformed hook and no webhook would ever register. nginx still serves every host
+listed in `server_name`.
+
+After changing it, recreate the daemon:
+
+```bash
+docker compose up -d --force-recreate athina
+```
+
+### Deploying new images
+
+The stack pulls `athinaedu/athina:latest` and `athinaedu/athina-web:latest`; it does
+not build from source. CI publishes those images on push (`run.sh` pulls them on a
+fresh install).
+
+**A running container keeps the code it was started with.** After pulling new
+images you must recreate the containers, or the daemon silently keeps running the
+old code:
+
+```bash
+docker compose pull
+docker compose up -d --force-recreate athina athina-web
+```
+
+This has masked fixes before (a daemon running for days without a restart). To build
+locally instead of pulling, build in the `athina` repo and then recreate as above:
+
+```bash
+docker build -t athinaedu/athina:latest .
+docker build -f Dockerfile.web -t athinaedu/athina-web:latest .
+```
+
+### Webhooks behind a reverse proxy / Cloudflare Access
+
+If the site sits behind Cloudflare Zero Trust, GitLab's push delivery must be able
+to reach `https://<host>/assignments/webhook/` **without** a login redirect. Add an
+Access application scoped to that path with a **Bypass** policy (optionally limited
+to GitLab's IP range). The endpoint authenticates requests itself by matching a
+random per-student `X-Gitlab-Token` against the database, so a bypass does not
+weaken it.
+
+Note that Cloudflare Access protects only traffic that goes through Cloudflare. If
+the origin is directly reachable, restrict it (Cloudflare Tunnel, an origin
+firewall allowing only Cloudflare's ranges, or Authenticated Origin Pulls).
+
 ## Deprecated
 The standalone `athina-web` repository is **deprecated**. All source now lives in the [athina](https://github.com/athina-edu/athina) repo under `athina_web/`.

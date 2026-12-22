@@ -1,7 +1,7 @@
 services:
   athina-web:
     image: athinaedu/athina-web:latest
-    command: bash -c "python manage.py collectstatic --noinput && gunicorn --bind :8001 --workers 4 --threads 4 athina_web.wsgi:application"
+    command: bash -c "python manage.py collectstatic --noinput && gunicorn --bind :8001 --workers 1 --threads 16 athina_web.wsgi:application"
     volumes:
       - ./athina_files/:/code/athina_files/
       - ./db.sqlite3:/code/athina_web/db.sqlite3
